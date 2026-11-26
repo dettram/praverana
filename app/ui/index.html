@@ -167,7 +167,7 @@
     </div>
     <div class="top-meta">
       <span><i class="dot"></i>локальная обработка</span>
-      <span>реестр на 18.11.2026</span>
+      <span id="registry-date" title="Дата состояния реестра появится после проверки">реестр ТНПА</span>
     </div>
   </div>
 </header>
@@ -363,8 +363,29 @@ function friendly(text) {
   return t || 'Не удалось выполнить проверку.';
 }
 
+// Дата реестра в шапке — из result.meta.corpus. До прогона даты нет, поэтому
+// нейтральная подпись; выдумывать дату нельзя.
+function renderRegistryDate() {
+  const el = $('registry-date');
+  if (!el) return;
+  const corpus = String((result && result.meta && result.meta.corpus) || '').trim();
+  if (!corpus) {
+    el.textContent = 'реестр ТНПА';
+    el.title = 'Дата состояния реестра появится после проверки';
+    return;
+  }
+  if (/^дата не определена$/i.test(corpus)) {
+    el.textContent = 'реестр: дата не определена';
+    el.title = 'Движок не смог определить дату состояния реестра';
+    return;
+  }
+  el.textContent = `реестр на ${corpus}`;
+  el.title = `Состояние реестра ТНПА на ${corpus}`;
+}
+
 function render() {
   const s = result.summary, m = result.meta;
+  renderRegistryDate();
   $('score').textContent = String(s.score).replace('.', ',');
   $('verdict').textContent = (m.files_scanned || 0) === 0 ? 'документы не прочитаны'
     : s.score >= 8 ? 'пригодно к проверке'
@@ -542,6 +563,8 @@ document.querySelectorAll('.filter').forEach(btn => {
   });
 });
 $('q').addEventListener('input', (e) => { query = e.target.value.trim(); drawRows(); });
+
+renderRegistryDate();
 
 const saved = localStorage.getItem('audit-path');
 const params = new URLSearchParams(location.search);
