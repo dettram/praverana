@@ -23,7 +23,7 @@
 | Unit | чистые функции: шифры, пары, оценка, история | мс | `tests/test_*.py` |
 | Contract | FastAPI через `TestClient`, JSON-схема, коды ответов | секунды | `tests/test_server.py` |
 | Integration | движок на демо-папке, DOCX/разметка, ZIP | секунды | `tests/test_demo_project.py`, `tests/test_report.py` |
-| E2E | браузер: `/app`, загрузка, таблица, выгрузки | десятки секунд | `tests/test_ui.py` — **план** |
+| E2E | браузер: `/`, `/app`, таблица, фильтры, поиск, ошибки | десятки секунд | `tests/test_ui.py` |
 | Manual | Word→PDF, лендинг-гейт, вкус, реальный корпус | — | чек-лист PR |
 
 ## 3. Матрица по модулям
@@ -178,6 +178,11 @@ uv run --with-requirements requirements-dev.txt python -m pytest -q `
 # покрытие
 uv run --with-requirements requirements-dev.txt python -m pytest -q `
     --cov=app --cov=scripts --cov-report=term-missing
+
+# браузерные E2E (Playwright, локальный uvicorn)
+uv run --locked python -m pytest tests/test_ui.py -m ui
+# или без dev-окружения:
+uv run --with playwright python -m pytest tests/test_ui.py -m ui
 ```
 
 Зависимости разработки — `requirements-dev.txt` (pytest, pytest-cov, httpx, python-docx,
