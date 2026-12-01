@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sqlite3
 import time
@@ -32,7 +33,7 @@ from common import (CODE_RE, CORPUS_DEFAULT, CURATED_OUTDATED, clean,  # noqa: E
                     extract_citations, norm_code, read_text, status_of)
 from norm_check import classify, load_registry, registry_date, replacement_hint  # noqa: E402
 
-DB = Path.home() / ".stroy-audit" / "index.sqlite"
+DB = Path(os.environ.get("STROY_AUDIT_DB", Path.home() / ".stroy-audit" / "index.sqlite"))
 SKILL = Path(__file__).resolve().parent.parent
 COMPOSITION = SKILL / "data" / "pos-ppr.json"
 

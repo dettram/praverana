@@ -30,7 +30,12 @@ jobs:
       - name: demo project
         run: uv run --with python-docx python samples/make_demo.py --out samples/demo-project
 
+      - name: demo index
+        run: uv run python tools/make_demo_index.py demo-index.sqlite
+
       - name: engine on demo
+        env:
+          STROY_AUDIT_DB: demo-index.sqlite
         run: >
           uv run --with python-docx --with pypdf
           python app/engine.py --path samples/demo-project --out demo.json
