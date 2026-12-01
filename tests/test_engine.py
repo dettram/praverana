@@ -141,6 +141,20 @@ def test_norms_finding_has_replacement_chain(auditor):
     assert finding.replacement == "СП 2.04.04-2026"
 
 
+def test_norms_summary_metadata(auditor):
+    auditor.registry = {"СП 5.03.01-2020": {
+        "Статус": "действует", "Последнее изменение": "изм. №1",
+        "Источник": "stn.by",
+    }}
+    auditor.replaced = {}
+    auditor.norms_seen = {"СП 5.03.01-2020", "СНБ 2.04.02-2000"}
+    summary = {x["code"]: x for x in auditor._norms_summary()}
+    assert summary["СП 5.03.01-2020"]["status"] == "действует"
+    assert summary["СП 5.03.01-2020"]["last_change"] == "изм. №1"
+    assert summary["СП 5.03.01-2020"]["has_full_text"] is False
+    assert summary["СНБ 2.04.02-2000"]["replacement"] == "СП 2.04.04-2026"
+
+
 def test_norms_truncated_code_skipped(auditor):
     auditor.registry, auditor.replaced = {}, {}
     auditor.check_norms("x.docx", [(1, "СП 5.03.01")])
