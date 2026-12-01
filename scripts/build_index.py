@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -39,7 +40,8 @@ CREATE TABLE IF NOT EXISTS docs(
   pages INTEGER,
   chars INTEGER,
   status TEXT,
-  detail TEXT
+  detail TEXT,
+  size INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS chunks(
   id INTEGER PRIMARY KEY,
@@ -104,7 +106,8 @@ def main() -> int:
     ap.add_argument("--skip", default=",".join(DEFAULT_SKIP))
     ap.add_argument("--limit", type=int, default=0, help="0 = все файлы")
     ap.add_argument("--only", default="", help="подстрока пути: индексировать только совпавшие файлы")
-    ap.add_argument("--append", action="store_true", help="дописать в существующую БД, пропуская уже indexed")
+    ap.add_argument("--append", action="store_true", help="дописать в существующую БД, пропуская неизменённые")
+    ap.add_argument("--with-clauses", action="store_true", help="пересобрать таблицу clauses после индексации")
     args = ap.parse_args()
 
     corpus = Path(args.corpus)
@@ -119,7 +122,12 @@ def main() -> int:
     skips = tuple(s for s in args.skip.split(",") if s)
     db = sqlite3.connect(out)
     db.executescript(SCHEMA)
-    existing = {row[0] for row in db.execute("SELECT rel FROM docs")} if args.append else set()
+    cols = {row[1] for row in db.execute("PRAGMA table_info(docs)")}
+    if "size" not in cols:
+        db.execute("ALTER TABLE docs ADD COLUMN size INTEGER DEFAULT 0")
+    existing = ({row[0]: (row[1], row[2], row[3] or 0)
+                 for row in db.execute("SELECT rel,id,status,size FROM docs")}
+                if args.append else {})
     stats = {"docs": 0, "pages": 0, "chunks": 0, "no_text": [], "locked": [], "errors": [], "skipped_big": []}
     started = time.time()
 
@@ -130,12 +138,20 @@ def main() -> int:
     for path, rel in files:
         if args.only and args.only.lower() not in rel.lower():
             continue
-        if rel in existing:
-            continue
         try:
-            size_mb = path.stat().st_size / 1048576
+            size_bytes = path.stat().st_size
+            size_mb = size_bytes / 1048576
         except FileNotFoundError:
             continue
+        old = existing.get(rel)
+        if old:
+            old_id, old_status, old_size = old
+            if old_status == "ok" and old_size == size_bytes:
+                continue
+            db.execute("DELETE FROM chunks_fts WHERE rowid IN "
+                       "(SELECT id FROM chunks WHERE doc_id=?)", (old_id,))
+            db.execute("DELETE FROM chunks WHERE doc_id=?", (old_id,))
+            db.execute("DELETE FROM docs WHERE id=?", (old_id,))
         if size_mb > args.max_mb:
             stats["skipped_big"].append({"rel": rel, "mb": round(size_mb, 1)})
             continue
@@ -146,9 +162,10 @@ def main() -> int:
             locked = "Decrypt" in name or "Password" in name
             stats["locked" if locked else "errors"].append({"rel": rel, "error": f"{name}: {exc}"})
             db.execute(
-                "INSERT INTO docs(rel,title,code,kind,pages,chars,status,detail) VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT INTO docs(rel,title,code,kind,pages,chars,status,detail,size) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
                 (rel, path.stem, code_of(path.stem), path.suffix.lower(), 0, 0,
-                 "locked" if locked else "error", f"{name}: {exc}"),
+                 "locked" if locked else "error", f"{name}: {exc}", size_bytes),
             )
             db.commit()
             continue
@@ -158,9 +175,11 @@ def main() -> int:
         title = path.stem
         code = code_of(title)
         cur = db.execute(
-            "INSERT INTO docs(rel,title,code,kind,pages,chars,status,detail) VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO docs(rel,title,code,kind,pages,chars,status,detail,size) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (rel, title, code, path.suffix.lower(), len(pages), chars, status,
-             "" if status == "ok" else "текстовый слой отсутствует или короче 200 символов"),
+             "" if status == "ok" else "текстовый слой отсутствует или короче 200 символов",
+             size_bytes),
         )
         doc_id = cur.lastrowid
         if status != "ok":
@@ -183,6 +202,13 @@ def main() -> int:
 
     db.commit()
     db.close()
+    if args.with_clauses and stats["docs"]:
+        proc = subprocess.run(
+            [sys.executable, str(Path(__file__).resolve().parent / "build_clauses.py"),
+             "--db", str(out)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+        stats["clauses"] = "ok" if proc.returncode == 0 else "error: " + proc.stderr[-300:]
     stats["seconds"] = round(time.time() - started, 1)
     stats["db"] = str(out)
     stats["db_mb"] = round(out.stat().st_size / 1048576, 1) if out.exists() else 0
