@@ -101,6 +101,32 @@ def test_build_docx_tables_repeat_header_row(tmp_path):
         assert tr_pr.find(qn("w:tblHeader")) is not None
 
 
+def test_build_docx_hides_local_path_by_default(tmp_path):
+    result = _result()
+    result["meta"]["root"] = "C:/Users/ivanov/Desktop/Объект"
+    doc = Document(build_docx(result, tmp_path / "report.docx"))
+    text = "\n".join(cell.text for table in doc.tables for row in table.rows
+                     for cell in row.cells)
+    assert "C:/Users" not in text and "ivanov" not in text
+    assert "Объект" in text
+
+    result["meta"]["show_path"] = True
+    doc = Document(build_docx(result, tmp_path / "report-path.docx"))
+    text = "\n".join(cell.text for table in doc.tables for row in table.rows
+                     for cell in row.cells)
+    assert "C:/Users/ivanov/Desktop/Объект" in text
+
+
+def test_build_docx_has_no_score_headline(tmp_path):
+    doc = Document(build_docx(_result(), tmp_path / "report.docx"))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    text += "\n" + "\n".join(cell.text for table in doc.tables for row in table.rows
+                             for cell in row.cells)
+    assert "Оценка:" not in text
+    assert "/ 10" not in text
+    assert "Ошибок: 1" in text
+
+
 def test_build_docx_history_section(tmp_path):
     history = {"previous": {
         "old": {"score": 6.7, "error": 2, "warn": 6, "info": 2},
@@ -115,7 +141,9 @@ def test_build_docx_history_section(tmp_path):
     assert "1.1 Динамика с предыдущим прогоном" in headings
     text = "\n".join(cell.text for table in doc.tables for row in table.rows
                      for cell in row.cells)
-    assert "6,7" in text and "8,0" in text
+    assert "Оценка" not in text
+    assert "6,7" not in text and "8,0" not in text
+    assert "Ошибки" in text and "Предупреждения" in text
 
 
 def test_build_docx_marked_table(tmp_path):

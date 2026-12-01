@@ -88,13 +88,8 @@
   .card ul b{color:var(--ink)}
 
   .results{margin:26px 0 60px}
-  .summary{display:grid;grid-template-columns:190px 1fr;gap:20px;align-items:stretch;
+  .summary{display:grid;grid-template-columns:1fr;gap:20px;align-items:stretch;
            background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
-  .score{display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--line);
-         padding-right:20px}
-  .score b{font-size:44px;line-height:1;letter-spacing:-.03em}
-  .score b span{font-size:18px;color:var(--muted);font-weight:500}
-  .score small{color:var(--muted);margin-top:6px}
   .counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-content:center}
   .chip{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
   .chip span{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
@@ -151,7 +146,6 @@
   @media (prefers-reduced-motion: reduce){ .status .bar i{animation:none;width:100%;opacity:.4} }
   @media (max-width:760px){
     .summary{grid-template-columns:1fr}
-    .score{border-right:0;border-bottom:1px solid var(--line);padding:0 0 14px}
     .counts{grid-template-columns:1fr 1fr}
     h1{font-size:24px}
   }
@@ -205,10 +199,6 @@
   <section class="results hide" id="results" aria-labelledby="results-h">
     <h2 class="sr-only" id="results-h" tabindex="-1">Результаты проверки</h2>
     <div class="summary">
-      <div class="score" id="score-block">
-        <b><span id="score">—</span><span> / 10</span></b>
-        <small id="verdict">оценка</small>
-      </div>
       <div class="counts">
         <div class="chip error"><span>Ошибки</span><strong id="c-error">0</strong></div>
         <div class="chip warn"><span>Предупреждения</span><strong id="c-warn">0</strong></div>
@@ -336,8 +326,8 @@ async function poll() {
       render();
       $('run').removeAttribute('aria-disabled');
       const s = result.summary;
-      setStatus(`Готово: оценка ${String(s.score).replace('.', ',')}, ошибок ${s.error}, `
-        + `предупреждений ${s.warn}, примечаний ${s.info}.`);
+      setStatus(`Готово: ошибок ${s.error}, предупреждений ${s.warn}, `
+        + `примечаний ${s.info}.`);
       $('results-h').focus();
       return;
     }
@@ -386,10 +376,6 @@ function renderRegistryDate() {
 function render() {
   const s = result.summary, m = result.meta;
   renderRegistryDate();
-  $('score').textContent = String(s.score).replace('.', ',');
-  $('verdict').textContent = (m.files_scanned || 0) === 0 ? 'документы не прочитаны'
-    : s.score >= 8 ? 'пригодно к проверке'
-    : s.score >= 5 ? 'требуются исправления' : 'существенные дефекты';
   $('c-error').textContent = s.error;
   $('c-warn').textContent = s.warn;
   $('c-info').textContent = s.info;
@@ -434,8 +420,6 @@ function renderDynamics() {
     const d = prev.delta;
     const cls = (x, invert) => (x === 0 ? '' : (x > 0) === !!invert ? 'up' : 'down');
     parts.push(`<b>Динамика с прогоном ${prev.old_date || 'ранее'}:</b> `
-      + `оценка ${String(prev.old_score).replace('.', ',')} → ${String(prev.new_score).replace('.', ',')} `
-      + `<span class="${cls(d.score, true)}">(${signed(d.score)})</span> · `
       + `ошибки <span class="${cls(d.error)}">${signed(d.error)}</span> · `
       + `предупреждения <span class="${cls(d.warn)}">${signed(d.warn)}</span> · `
       + `инфо <span class="${cls(d.info)}">${signed(d.info)}</span>`);

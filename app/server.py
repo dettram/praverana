@@ -15,6 +15,7 @@ import tempfile
 import threading
 import uuid
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -50,17 +51,55 @@ def friendly_error(exc: BaseException) -> str:
 JOBS: dict[str, dict] = {}
 WORK = Path(tempfile.gettempdir()) / "stroy-audit-ui"
 WORK.mkdir(parents=True, exist_ok=True)
+WORK_MAX_AGE_H = 24
+JOBS_LIMIT = 50
+
+
+def clean_work(root: Path = WORK, max_age_h: float = WORK_MAX_AGE_H,
+               now: datetime | None = None) -> list[str]:
+    """Удаляет временные папки загрузок старше max_age_h часов."""
+    now_ts = (now or datetime.now()).timestamp()
+    removed = []
+    if not root.exists():
+        return removed
+    for child in root.iterdir():
+        try:
+            if child.is_dir() and now_ts - child.stat().st_mtime > max_age_h * 3600:
+                shutil.rmtree(child, ignore_errors=True)
+                removed.append(child.name)
+        except OSError:
+            continue
+    return removed
+
+
+def drop_job(job_id: str) -> None:
+    """Убирает задачу из памяти и её временные папки."""
+    JOBS.pop(job_id, None)
+    shutil.rmtree(WORK / job_id, ignore_errors=True)
+    shutil.rmtree(WORK / f"report-{job_id}", ignore_errors=True)
+
+
+def remember_job(job_id: str, **fields) -> None:
+    JOBS[job_id] = {"state": "queued", "result": None, "error": None, **fields}
+    while len(JOBS) > JOBS_LIMIT:
+        old = next((key for key, value in JOBS.items()
+                    if key != job_id and value.get("state") in ("done", "error")), None)
+        if old is None:
+            break
+        drop_job(old)
 
 
 def run_job(job_id: str, path: Path, include_text: bool, history_key: str | None = None,
-            source: str = "path") -> None:
+            source: str = "path", label: str | None = None) -> None:
     job = JOBS[job_id]
     job["state"] = "running"
     try:
         prev = previous(str(path), exclude_last=False, key=history_key)
         result = audit(path, include_text=include_text)
-        result["meta"]["date"] = __import__("datetime").datetime.now().strftime("%d.%m.%Y %H:%M")
+        result["meta"]["date"] = datetime.now().strftime("%d.%m.%Y %H:%M")
         result["meta"]["source"] = source
+        if label:
+            result["meta"]["display_name"] = label
         if history_key:
             result["meta"]["history_key"] = history_key
         result["history"] = {
@@ -122,10 +161,10 @@ def start(payload: dict) -> JSONResponse:
     if not path.exists() or not path.is_dir():
         raise HTTPException(400, "Папка не найдена")
     job_id = uuid.uuid4().hex[:12]
-    JOBS[job_id] = {"state": "queued", "path": str(path), "result": None, "error": None}
+    remember_job(job_id, path=str(path))
     history_key = fingerprint(path)
     threading.Thread(target=run_job, args=(job_id, path, bool(payload.get("include_text")),
-                                          history_key, "path"),
+                                          history_key, "path", path.name),
                      daemon=True).start()
     return JSONResponse({"job": job_id})
 
@@ -136,19 +175,23 @@ async def upload(files: list[UploadFile] = File(...), include_text: bool = Form(
         raise HTTPException(400, "Файлы не получены")
     root = WORK / uuid.uuid4().hex[:12]
     root.mkdir(parents=True, exist_ok=True)
+    tops = []
     for f in files:
         rel = (f.filename or "file").replace("\\", "/").lstrip("/")
         rel = "/".join(part for part in rel.split("/") if part not in ("..", "."))
+        tops.append(rel.split("/")[0] if "/" in rel else "")
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("wb") as fh:
             shutil.copyfileobj(f.file, fh)
+    label = tops[0] if tops and tops[0] and all(t == tops[0] for t in tops) \
+        else "Загруженные документы"
     job_id = uuid.uuid4().hex[:12]
-    JOBS[job_id] = {"state": "queued", "path": str(root), "result": None, "error": None}
+    remember_job(job_id, path=str(root))
     history_key = fingerprint(root)
-    threading.Thread(target=run_job, args=(job_id, root, include_text, history_key, "upload"),
+    threading.Thread(target=run_job, args=(job_id, root, include_text, history_key, "upload", label),
                      daemon=True).start()
-    return JSONResponse({"job": job_id, "path": str(root)})
+    return JSONResponse({"job": job_id, "label": label})
 
 
 @app.get("/api/audit/{job_id}")
@@ -201,6 +244,9 @@ def marked_zip(job_id: str) -> FileResponse:
                 zf.write(f, f.relative_to(out_dir).as_posix())
     return FileResponse(str(zip_path), filename="praverana-marked.zip",
                         media_type="application/zip")
+
+
+clean_work()
 
 
 if __name__ == "__main__":

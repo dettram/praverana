@@ -216,6 +216,7 @@ class Scan:
     unsupported: int = 0
     limit_omitted: int = 0
     truncated: int = 0
+    show_path: bool = False
     size_mb: float = 0.0
     duration_s: float = 0.0
     findings: list[Finding] = field(default_factory=list)
@@ -277,10 +278,11 @@ def file_text(path: Path) -> list[tuple[int, str]]:
 #  проверки
 # --------------------------------------------------------------------------- #
 class Auditor:
-    def __init__(self, root: Path, include_text: bool = False) -> None:
+    def __init__(self, root: Path, include_text: bool = False, show_path: bool = False) -> None:
         self.root = root
         self.include_text = include_text
-        self.scan = Scan(root=str(root))
+        self.show_path = show_path
+        self.scan = Scan(root=str(root), show_path=show_path)
         self.registry, self.replaced = load_registry(Path(CORPUS_DEFAULT))
         self.scan.corpus = registry_date(Path(CORPUS_DEFAULT))
         self.db = sqlite3.connect(str(DB)) if DB.exists() else None
@@ -696,6 +698,7 @@ def result_dict(scan: Scan) -> dict:
             "unsupported": scan.unsupported,
             "limit_omitted": scan.limit_omitted,
             "truncated": scan.truncated,
+            "show_path": scan.show_path,
             "size_mb": round(scan.size_mb, 1),
             "duration_s": scan.duration_s,
             "corpus": scan.corpus or "дата не определена",
@@ -708,8 +711,8 @@ def result_dict(scan: Scan) -> dict:
     }
 
 
-def audit(path: Path, include_text: bool = False) -> dict:
-    return result_dict(Auditor(path, include_text=include_text).run())
+def audit(path: Path, include_text: bool = False, show_path: bool = False) -> dict:
+    return result_dict(Auditor(path, include_text=include_text, show_path=show_path).run())
 
 
 def main() -> int:
@@ -718,8 +721,10 @@ def main() -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--include-text", action="store_true",
                     help="включать .md/.txt/.csv (по умолчанию только docx/pdf)")
+    ap.add_argument("--show-path", action="store_true",
+                    help="печатать полный локальный путь в отчёте (по умолчанию только папка)")
     args = ap.parse_args()
-    result = audit(Path(args.path), include_text=args.include_text)
+    result = audit(Path(args.path), include_text=args.include_text, show_path=args.show_path)
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(payload, encoding="utf-8")

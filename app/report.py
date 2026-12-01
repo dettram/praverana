@@ -404,31 +404,20 @@ def build_docx(result: dict, out: Path, marked: list[dict] | None = None) -> Pat
            "Оглавление обновится при открытии в Word.", size=11)
     doc.add_page_break()
 
-    score = summary["score"]
-    verdict = (
-        "документы не прочитаны: оценка не выставляется"
-        if meta.get("files_scanned", 0) == 0
-        else "документация в целом пригодна к проверке"
-        if score >= 8
-        else "требуются исправления до передачи"
-        if score >= 5
-        else "существенные дефекты, требуется переработка"
-    )
-
-    folder = Path(meta["root"]).name or meta["root"]
+    folder = meta.get("display_name") or Path(meta["root"]).name or meta["root"]
     skipped = meta.get("skipped", 0)
     read_errors = result.get("errors") or []
     header_rows = [
         ("Объект (папка)", folder),
-        ("Путь", meta["root"]),
         ("Дата отчёта", datetime.now().strftime("%d.%m.%Y %H:%M")),
-        ("Оценка и вердикт", f"{score} / 10 — {verdict}"),
         (
             "Замечаний (ошибки / предупр. / инфо)",
             f"{len(findings)} ({summary['error']} / {summary['warn']} / {summary['info']})",
         ),
         ("Файлов в папке / прочитано", f"{meta['files_total']} / {meta['files_scanned']}"),
     ]
+    if meta.get("show_path"):
+        header_rows.insert(1, ("Путь", meta["root"]))
     if skipped:
         header_rows.append(("Пропущено без чтения", f"{skipped} (чертежи, модели, архивы)"))
     if read_errors:
@@ -441,12 +430,17 @@ def build_docx(result: dict, out: Path, marked: list[dict] | None = None) -> Pat
 
     doc.add_heading("1 Сводка", level=1)
     p = doc.add_paragraph()
-    _add_run(p, f"Оценка: {score} / 10 — {verdict}.", size=12, bold=True)
+    _add_run(
+        p,
+        f"Ошибок: {summary['error']} · предупреждений: {summary['warn']} · "
+        f"примечаний: {summary['info']}.",
+        size=12,
+        bold=True,
+    )
     doc.add_paragraph(
-        f"Ошибок: {summary['error']}, предупреждений: {summary['warn']}, "
-        f"информационных: {summary['info']}. Оценка учитывает только проверки, "
-        "выполненные инструментом (шифры, пункты, комплектность, заглушки); расчёты, "
-        "чертежи и решения специалистов не проверялись."
+        "Проверялись только те правила, которые выполняет инструмент: шифры, пункты, "
+        "комплектность, заглушки и подписи. Расчёты, чертежи и решения специалистов "
+        "не проверялись."
     )
 
     norms = result.get("norms") or []
@@ -532,14 +526,10 @@ def build_docx(result: dict, out: Path, marked: list[dict] | None = None) -> Pat
         def signed(x: float) -> str:
             return ("+" if x > 0 else "") + str(x).replace(".", ",")
 
-        def num(x) -> str:
-            return str(x).replace(".", ",")
-
         _table(
             doc,
             ("Показатель", "Было", "Стало", "Изменение"),
             (
-                ("Оценка", num(prev["old"]["score"]), num(prev["new"]["score"]), signed(d["score"])),
                 ("Ошибки", prev["old"]["error"], prev["new"]["error"], signed(d["error"])),
                 ("Предупреждения", prev["old"]["warn"], prev["new"]["warn"], signed(d["warn"])),
                 ("Информация", prev["old"]["info"], prev["new"]["info"], signed(d["info"])),
