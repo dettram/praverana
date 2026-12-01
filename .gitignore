@@ -6,6 +6,9 @@ venv/
 *.egg-info/
 .coverage
 .pytest_cache/
+build/
+dist/
+*.spec
 
 # Локальные данные и артефакты
 *.sqlite

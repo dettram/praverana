@@ -9,6 +9,9 @@ def test_packaging_files_exist():
     assert (ROOT / "uv.lock").exists()
     assert (ROOT / "start-praverana.cmd").exists()
     assert (ROOT / "tools" / "start-praverana.ps1").exists()
+    assert (ROOT / "tools" / "build-portable.ps1").exists()
+    assert (ROOT / "packaging" / "start-portable.cmd").exists()
+    assert (ROOT / "packaging" / "README-portable.md").exists()
 
 
 def test_runtime_dependencies_are_declared():
