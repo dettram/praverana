@@ -110,6 +110,16 @@ def test_dedup_keeps_two_unknown_codes_in_one_file(auditor):
     assert {f.norm for f in norms} == {"ГОСТ 27751", "СП 8.88.88-2023"}
 
 
+def test_no_year_three_segment_code_is_flagged(auditor):
+    auditor.registry, auditor.replaced = {}, {}
+    auditor.check_norms("02-АР.docx", [(1, "Ограждения по СН 2.02.05.")])
+    auditor._flush_norms()
+
+    finding = next(f for f in auditor.scan.findings if f.category == "нормы")
+    assert finding.norm == "СН 2.02.05"
+    assert "без года" in finding.message
+
+
 def test_pair_citations_from_long_paragraph():
     line = "А" * 300 + " согласно СП 5.03.01-2020, п. 99.99.99 принимаем бетон."
     citation = engine.extract_citations(line)[0]
@@ -131,11 +141,13 @@ def test_norms_deduplicate_by_code(auditor):
     assert "2 раз" in auditor.scan.findings[0].message
 
 
-def test_norms_truncated_code_skipped(auditor):
+def test_norms_code_without_year_is_warned(auditor):
     auditor.registry, auditor.replaced = {}, {}
     auditor.check_norms("x.docx", [(1, "СП 5.03.01")])
     auditor._flush_norms()
-    assert auditor.scan.findings == []
+    finding = next(f for f in auditor.scan.findings if f.category == "нормы")
+    assert finding.norm == "СП 5.03.01"
+    assert "без года" in finding.message
 
 
 def test_norms_active_code_skipped(auditor):
@@ -277,6 +289,7 @@ def test_score_info_cap():
     ("СП 5.03.01-2020, таблица 5.1", [("СП 5.03.01-2020", "Таблица 5.1")]),
     ("СП 5.03.01-2020, прил. Г", [("СП 5.03.01-2020", "Приложение Г")]),
     ("СН 1.03.04-2020, приложение В.2", [("СН 1.03.04-2020", "Приложение В.2")]),
+    ("п. 99.45.1 СП 5.03.01-2020", [("СП 5.03.01-2020", "99.45.1")]),
 ])
 def test_pair_citations_kinds(line, expected):
     assert pair_citations(line) == expected

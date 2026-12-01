@@ -60,7 +60,6 @@ SIGNATURE_RE = re.compile(
 SIGNATURE_EMPTY_RE = re.compile(r"^[\s:.\-_–—]*$|___|заполнить", re.IGNORECASE)
 SIGNATURE_NAME_RE = re.compile(r"[А-Яа-яЁёA-Za-z]{2,}")
 SHORT_CODE_RE = re.compile(r"^(СН|СП|ГОСТ|СТБ|ТКП)\s*\d{1,2}$")
-TRUNCATED_RE = re.compile(r"^(СН|СП|СТБ|ГОСТ|ТКП)\s*\d+(?:\.\d+){1,3}$")
 
 
 def clause_key(kind: str, num: str) -> str:
@@ -75,8 +74,9 @@ def clause_key(kind: str, num: str) -> str:
 
 
 def pair_citations(line: str) -> list[tuple[str, str]]:
-    """Пары «шифр — ссылка» внутри одной строки: пункт, таблица или приложение
-    относятся к ближайшему предшествующему шифру (не дальше 80 знаков)."""
+    """Пары «шифр — ссылка» внутри строки. Ссылка относится к ближайшему
+    предшествующему шифру (до 80 знаков); если перед ней шифра нет — к ближайшему
+    следующему, чтобы работал порядок «п. 6.3.4.1 СП 5.03.01-2020»."""
     codes = [(m.start(), norm_code(m.group(0))) for m in CODE_RE.finditer(line)]
     out: list[tuple[str, str]] = []
     for m in CITATION_RE.finditer(line):
@@ -88,9 +88,13 @@ def pair_citations(line: str) -> list[tuple[str, str]]:
             continue
         clause = clause_key(kind, num)
         prev = [c for c in codes if c[0] < m.start() and m.start() - c[0] <= 80]
-        if not prev:
-            continue
-        code = prev[-1][1]
+        if prev:
+            code = prev[-1][1]
+        else:
+            nxt = [c for c in codes if c[0] >= m.end() and c[0] - m.end() <= 80]
+            if not nxt:
+                continue
+            code = nxt[0][1]
         if num in code:             # «СП 5.04.01-2021» — это шифр, а не пункт
             continue
         out.append((code, clause))
@@ -354,7 +358,7 @@ class Auditor:
         for page_no, text in pages:
             for cit in extract_citations(text):
                 code = cit["code"]
-                if SHORT_CODE_RE.match(code) or TRUNCATED_RE.match(code):
+                if SHORT_CODE_RE.match(code):
                     continue
                 if code not in self.norms:
                     self.norms[code] = self._norm_passport(code)

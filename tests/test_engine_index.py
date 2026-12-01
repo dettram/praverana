@@ -130,12 +130,35 @@ def test_completeness_sees_skipped_cad_and_estimate_files(tmp_path, monkeypatch)
 
 def test_composition_accepts_section_titles_without_codes(auditor):
     text = (
-        "Календарный план строительства. Строительный генеральный план. "
-        "Охрана труда. Пожарная безопасность. Охрана окружающей среды. "
+        "Пояснительная записка к ПОС. Календарный план строительства. "
+        "Строительный генеральный план. Организационно-технологические схемы. "
+        "Ведомость потребности в основных строительных машинах. "
+        "Расчет потребности в кадрах строителей. "
         "Технико-экономические показатели."
     )
     auditor.check_composition("05-ПОС-АТЛАС.docx", [(1, text)])
     assert not any("нет обязательных разделов" in f.message for f in auditor.scan.findings)
+
+
+def test_composition_reports_missing_machines_and_staff(auditor):
+    text = (
+        "Пояснительная записка к ПОС. Календарный план строительства. "
+        "Строительный генеральный план. Организационно-технологические схемы. "
+        "Технико-экономические показатели."
+    )
+    auditor.check_composition("05-ПОС-АТЛАС.docx", [(1, text)])
+    message = next(f.message for f in auditor.scan.findings
+                   if "нет обязательных разделов" in f.message)
+    assert "Г.11" in message and "Г.12" in message
+    assert "Г.7" not in message and "Г.13" not in message
+
+
+def test_composition_ppr_title_without_blocks_is_incomplete(auditor):
+    text = "Проект производства работ на возведение надземной части."
+    auditor.check_composition("06-ППР-АТЛАС.docx", [(1, text)])
+    message = next(f.message for f in auditor.scan.findings
+                   if "нет обязательных разделов" in f.message)
+    assert "В.1" in message
 
 
 def test_ppr_new_build_does_not_require_demolition(auditor):
