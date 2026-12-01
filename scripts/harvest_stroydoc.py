@@ -156,9 +156,9 @@ def load_codes(path):
     return out
 
 
-def registry_row(i, code, name, date, status, docid, today):
-    return [i, code, name, kind(code), iso_to_ru(date), "", "Статус на " + today,
-            STATUS.get(str(status), "уточнить"), "%s (docid %s)" % (BASE, docid)]
+def registry_row(i, code, name, date, status, docid, today=None):
+    return [i, code, name, kind(code), iso_to_ru(date), "",
+            STATUS.get(str(status), "уточнить"), "", "%s (docid %s)" % (BASE, docid)]
 
 
 def main():

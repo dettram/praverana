@@ -84,11 +84,12 @@ def test_text_path_empty(monkeypatch):
 def test_registry_row_schema():
     row = H.registry_row(1, "СН 1.03.04-2020", "Организация", "2021-03-29", "0", "6920", "26.11.2026")
     assert len(row) == len(H.HEADER)
-    assert row[3] == "СН" and row[4] == "29.03.2021" and row[7] == "действует"
+    assert row[3] == "СН" and row[4] == "29.03.2021" and row[6] == "действует"
+    assert row[7] == ""
 
 
 def test_status_unknown():
-    assert H.registry_row(1, "X", "Y", "", "9", "1", "26.11.2026")[7] == "уточнить"
+    assert H.registry_row(1, "X", "Y", "", "9", "1", "26.11.2026")[6] == "уточнить"
 
 
 def test_load_codes(tmp_path):
