@@ -86,6 +86,8 @@ def pair_citations(line: str) -> list[tuple[str, str]]:
         # «п. 7» — слишком короткая ссылка, чтобы что-то утверждать о её наличии.
         if is_point and len(num.split(".")) < 2:
             continue
+        if low.startswith("табл") and not re.search(r"\d", num):
+            continue          # «таблица й» — не ссылка; буква допустима только у приложений
         clause = clause_key(kind, num)
         prev = [c for c in codes if c[0] < m.start() and m.start() - c[0] <= 80]
         if prev:
@@ -449,10 +451,15 @@ class Auditor:
         elif "пос" in name:
             kind = "pos"
         else:
-            head = low[:3000]
-            if "проект организации строительства" in head:
+            head_lines = [line.strip() for line in low.splitlines() if line.strip()][:12]
+
+            def title_start(prefix: str) -> bool:
+                return any(re.match(rf"^(?:#+\s*)?(?:\d+[.)]\s*)?{prefix}\b", line)
+                           for line in head_lines)
+
+            if title_start("проект организации строительства"):
                 kind = "pos"
-            elif "проект производства работ" in head:
+            elif title_start("проект производства работ"):
                 kind = "ppr"
             else:
                 return
@@ -518,14 +525,29 @@ class Auditor:
 
     def check_signatures(self, rel: str, pages: list[tuple[int, str]]) -> None:
         """Пустые поля подписи у ролей листа согласования (детерминированная эвристика)."""
+        stamp_words = ("изм", "лист", "подпис", "дата", "докум", "масштаб", "стади")
         for page_no, text in pages:
-            for line in text.splitlines():
+            lines = text.splitlines()
+            for idx, line in enumerate(lines):
                 m = SIGNATURE_RE.search(line)
                 if not m:
                     continue
                 tail = line[m.end():]
                 if SIGNATURE_NAME_RE.search(tail) and not SIGNATURE_EMPTY_RE.search(tail):
                     continue          # рядом с ролью есть фамилия — подпись заполнена
+                bare = not tail.strip(" \t:.-–—")
+                is_stamp = bare and "___" not in tail and "заполнить" not in tail.lower()
+                if is_stamp:
+                    near = " ".join(lines[max(0, idx - 6):idx + 7]).lower()
+                    if sum(1 for word in stamp_words if word in near) >= 2:
+                        # Роль вырвана из таблицы штампа: фамилия может быть в графике.
+                        self.add(Finding(
+                            "info", "подписи", rel, page_no,
+                            f"проверить подпись по оригиналу: {m.group(1).strip()} "
+                            "(таблица штампа)", "",
+                            "Сверить подпись с бумажным оригиналом или сканом",
+                        ))
+                        continue
                 q_before, q_match, q_after = build_excerpt(line, m.start(), m.end())
                 self.add(Finding(
                     "warn", "подписи", rel, page_no,

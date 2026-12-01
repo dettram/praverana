@@ -161,6 +161,15 @@ def test_composition_ppr_title_without_blocks_is_incomplete(auditor):
     assert "В.1" in message
 
 
+def test_composition_ignores_abbreviation_list(auditor):
+    text = (
+        "Список сокращений: ПЗ — пояснительная записка; "
+        "ПОС - проект организации строительства; ППР - проект производства работ."
+    )
+    auditor.check_composition("0.4 ОПЗ.txt", [(1, text)])
+    assert not any(f.category == "ПОС/ППР" for f in auditor.scan.findings)
+
+
 def test_ppr_new_build_does_not_require_demolition(auditor):
     text = "Проект производства работ. В.1. Монтаж каркаса и плит перекрытия."
     auditor.check_composition("06-ППР-АТЛАС.docx", [(1, text)])

@@ -10,6 +10,7 @@ import json
 import re
 import sys
 from collections import defaultdict
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -121,6 +122,23 @@ def replacement_hint(code: str, row: dict | None) -> str:
     return f"{new[0]} (с {since})" if since else new[0]
 
 
+def _future_replacement(row: dict) -> str | None:
+    """Дата будущей замены: норма ещё действует, пока замена не введена."""
+    field = row.get("Заменяет / чем заменён") or ""
+    dates = []
+    for m in re.finditer(r"\d{2}\.\d{2}\.\d{4}", field):
+        try:
+            dates.append(datetime.strptime(m.group(0), "%d.%m.%Y").date())
+        except ValueError:
+            continue
+    today = date.today()
+    future = [d for d in dates if d > today]
+    past = [d for d in dates if d <= today]
+    if future and not past:
+        return min(future).strftime("%d.%m.%Y")
+    return None
+
+
 def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict]) -> tuple[str, str]:
     """→ (severity, message): error | warn | ok."""
     if code.upper().startswith("СНИП"):
@@ -128,6 +146,8 @@ def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict])
     if code in CURATED_OUTDATED:
         new, why = CURATED_OUTDATED[code]
         return "error", f"{code} → {new} ({why})"
+    if re.match(r"^СП\s+\d+\.\d+\.\d{4}$", code, re.IGNORECASE):
+        return "warn", "российский СП — в РБ применяются СН/СП; проверить замену"
     if year_of(code) is None and not code.startswith("ГОСТ"):
         hint = _close(code, registry)
         return "warn", "шифр без года — статус не определить" + (f"; возможно, {hint}" if hint else "")
@@ -148,6 +168,9 @@ def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict])
             tail = f"; {code} → {hint}" if hint else ""
             return "error", f"не применяется в РБ (п. 1.5 Указа № 217){tail}"
         if "замен" in status or "не действ" in status or "отмен" in status:
+            future = _future_replacement(row)
+            if future:
+                return "ok", f"действует до {future}; затем замена"
             hint = replacement_hint(code, row)
             tail = f"; {code} → {hint}" if hint else ""
             return "error", f"статус: {status_of(row)}{tail}"

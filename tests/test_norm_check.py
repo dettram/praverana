@@ -24,6 +24,34 @@ def test_curated_outdated_has_replacement():
     assert "СП 2.04.04-2026" in message
 
 
+def test_future_replacement_is_not_cancelled_yet():
+    registry = {"ГОСТ 8240-97": {
+        "Шифр": "ГОСТ 8240-97",
+        "Статус": "заменён",
+        "Заменяет / чем заменён": "ГОСТ 8240-2026 (в не введён до 01.05.2999)",
+    }}
+    severity, message = classify("ГОСТ 8240-97", registry, {})
+    assert severity == "ok"
+    assert "2999" in message
+
+
+def test_past_replacement_is_error():
+    registry = {"ГОСТ 8240-97": {
+        "Шифр": "ГОСТ 8240-97",
+        "Статус": "заменён",
+        "Заменяет / чем заменён": "ГОСТ 8240-2026 (введён 01.05.2000)",
+    }}
+    severity, _ = classify("ГОСТ 8240-97", registry, {})
+    assert severity == "error"
+
+
+def test_russian_sp_is_not_missing_year():
+    severity, message = classify("СП 24.13330.2021", {}, {})
+    assert severity == "warn"
+    assert "российский" in message.lower()
+    assert "без года" not in message
+
+
 def test_no_year_is_warn():
     severity, message = classify("СП 5.03.01", {}, {})
     assert severity == "warn"

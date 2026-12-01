@@ -100,6 +100,15 @@ def test_signatures_accept_list_markers(auditor):
     assert len(findings) == 3
 
 
+def test_signatures_stamp_table_is_info_not_warn(auditor):
+    text = "\n".join(["Изм.", "Лист", "№ докум.", "Подпись", "Дата", "Разработал"])
+    auditor.check_signatures("KR.txt", [(1, text)])
+    findings = [f for f in auditor.scan.findings if f.category == "подписи"]
+    assert len(findings) == 1
+    assert findings[0].severity == "info"
+    assert "по оригиналу" in findings[0].message
+
+
 def test_dedup_keeps_two_unknown_codes_in_one_file(auditor):
     auditor.registry, auditor.replaced = {}, {}
     auditor.check_norms("03-КР.docx", [(1, "ГОСТ 27751 и СП 8.88.88-2023.")])
@@ -290,6 +299,7 @@ def test_score_info_cap():
     ("СП 5.03.01-2020, прил. Г", [("СП 5.03.01-2020", "Приложение Г")]),
     ("СН 1.03.04-2020, приложение В.2", [("СН 1.03.04-2020", "Приложение В.2")]),
     ("п. 99.45.1 СП 5.03.01-2020", [("СП 5.03.01-2020", "99.45.1")]),
+    ("СП 5.03.01-2020, таблица й", []),
 ])
 def test_pair_citations_kinds(line, expected):
     assert pair_citations(line) == expected
