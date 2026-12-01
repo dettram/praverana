@@ -91,10 +91,10 @@ _INDEXED_NORMS: tuple[tuple[int, str, tuple[str, ...]], ...] = (
 )
 
 
-def _build_fixture(tmp_root: Path) -> tuple[Path, Path]:
+def _build_fixture(tmp_root: Path, registry_csv: Path | None = None) -> tuple[Path, Path]:
     corpus_dir = tmp_root / "corpus"
     corpus_dir.mkdir(parents=True, exist_ok=True)
-    sample_csv = ROOT / "data" / "registry-sample.csv"
+    sample_csv = registry_csv or ROOT / "data" / "registry-sample.csv"
     if not sample_csv.exists():
         # Без реестра все шифры станут «нет в реестре», и метрики будут ложными.
         raise FileNotFoundError(f"нет реестра для бенчмарка: {sample_csv}")
@@ -242,7 +242,9 @@ def run_benchmark(root: Path = BENCHMARK_DIR) -> dict:
     orig_db = getattr(engine, "DB", None)
     orig_corpus = getattr(engine, "CORPUS_DEFAULT", None)
     with tempfile.TemporaryDirectory() as tmp:
-        corpus_dir, db_path = _build_fixture(Path(tmp))
+        custom_registry = Path(root) / "registry.csv"
+        corpus_dir, db_path = _build_fixture(
+            Path(tmp), custom_registry if custom_registry.exists() else None)
         engine.DB = db_path
         engine.CORPUS_DEFAULT = corpus_dir
         try:
@@ -397,9 +399,21 @@ def main() -> int:
     ap.add_argument("--path", default=str(BENCHMARK_DIR), help="папка с эталонными проектами")
     ap.add_argument("--json", action="store_true", help="печатать результат в формате JSON")
     ap.add_argument("--out", default="", help="записать JSON или Markdown в файл")
+    ap.add_argument("--min-precision", type=float, default=0.0,
+                    help="минимальный precision, %% (0 = не проверять)")
+    ap.add_argument("--min-recall", type=float, default=0.0,
+                    help="минимальный recall, %% (0 = не проверять)")
     args = ap.parse_args()
 
     report = run_benchmark(Path(args.path))
+    overall = report["overall"]
+    failed = False
+    if args.min_precision and overall["precision"] * 100 < args.min_precision:
+        print(f"GATE FAIL: precision {overall['precision']*100:.1f}% < {args.min_precision:.0f}%")
+        failed = True
+    if args.min_recall and overall["recall"] * 100 < args.min_recall:
+        print(f"GATE FAIL: recall {overall['recall']*100:.1f}% < {args.min_recall:.0f}%")
+        failed = True
     output = (
         json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.json
@@ -410,7 +424,7 @@ def main() -> int:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(output, encoding="utf-8")
     sys.stdout.buffer.write(output.encode("utf-8"))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

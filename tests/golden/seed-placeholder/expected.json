@@ -1,0 +1,13 @@
+{
+ "project": "seed-placeholder",
+ "title": "Golden: seed-placeholder",
+ "description": "Синтетический комплект на основе эталонной структуры; эталон задан до прогона.",
+ "expected": [
+  {
+   "category": "заглушки",
+   "norm": "",
+   "file": "01-ПЗ.md",
+   "keyword": "___"
+  }
+ ]
+}

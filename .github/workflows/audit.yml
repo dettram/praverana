@@ -43,6 +43,11 @@ jobs:
       - name: demo contract
         run: uv run python tools/check-demo.py demo.json
 
+      - name: golden precision gate
+        run: >
+          uv run python scripts/benchmark.py --path tests/golden
+          --min-precision 95 --min-recall 85
+
       - name: no corpus files in git
         shell: pwsh
         run: |

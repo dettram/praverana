@@ -1,0 +1,13 @@
+{
+ "project": "seed-outdated",
+ "title": "Golden: seed-outdated",
+ "description": "Синтетический комплект на основе эталонной структуры; эталон задан до прогона.",
+ "expected": [
+  {
+   "category": "нормы",
+   "norm": "СНБ 2.04.02-2000",
+   "file": "01-ПЗ.md",
+   "keyword": "СНБ 2.04.02-2000"
+  }
+ ]
+}

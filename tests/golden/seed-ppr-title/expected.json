@@ -1,0 +1,13 @@
+{
+ "project": "seed-ppr-title",
+ "title": "Golden: seed-ppr-title",
+ "description": "Синтетический комплект на основе эталонной структуры; эталон задан до прогона.",
+ "expected": [
+  {
+   "category": "ПОС/ППР",
+   "norm": "СН 1.03.04-2020, прил. В",
+   "file": "06-ППР.md",
+   "keyword": "В.1"
+  }
+ ]
+}

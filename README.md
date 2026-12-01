@@ -1,5 +1,9 @@
 ﻿# Праверана.by
 
+[![precision 100%](https://img.shields.io/badge/precision-100%25-brightgreen)](docs/BENCHMARK.md)
+[![recall 100%](https://img.shields.io/badge/recall-100%25-brightgreen)](docs/BENCHMARK.md)
+[![golden gate](https://img.shields.io/badge/golden%20gate-95%2F85-blue)](tests/golden/)
+
 Локальный аудит проектной документации по нормативной базе Республики Беларусь: папка проекта →
 список замечаний → отчёт DOCX/PDF и копии документов с комментариями Word.
 

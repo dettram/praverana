@@ -1,0 +1,13 @@
+{
+ "project": "seed-citation",
+ "title": "Golden: seed-citation",
+ "description": "Синтетический комплект на основе эталонной структуры; эталон задан до прогона.",
+ "expected": [
+  {
+   "category": "цитаты",
+   "norm": "СП 5.03.01-2020, 99.99.99",
+   "file": "03-КР.md",
+   "keyword": "99.99.99"
+  }
+ ]
+}

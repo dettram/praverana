@@ -1,0 +1,13 @@
+{
+ "project": "seed-missing-section",
+ "title": "Golden: seed-missing-section",
+ "description": "Синтетический комплект на основе эталонной структуры; эталон задан до прогона.",
+ "expected": [
+  {
+   "category": "комплект",
+   "norm": "",
+   "file": "—",
+   "keyword": "Архитектурные"
+  }
+ ]
+}
