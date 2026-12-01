@@ -39,3 +39,8 @@ Desktop.ini
 *.log
 
 samples/demo-project/
+
+# Корпус ТНПА: тексты норм не коммитим
+/corpus/
+/manifest.json
+/coverage.md
