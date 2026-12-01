@@ -1,0 +1,45 @@
+name: audit
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: demo-audit
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: demo project
+        run: uv run --with python-docx python samples/make_demo.py --out samples/demo-project
+
+      - name: engine on demo
+        run: >
+          uv run --with python-docx --with pypdf
+          python app/engine.py --path samples/demo-project --out demo.json
+
+      - name: demo contract
+        run: uv run python tools/check-demo.py demo.json
+
+      - name: no corpus files in git
+        shell: pwsh
+        run: |
+          $files = git ls-files '*.pdf' '*.docx' '*.rvt' '*.dwg'
+          if ($files) {
+            Write-Error "В репозиторий попали файлы корпуса: $files"
+            exit 1
+          }
