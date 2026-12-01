@@ -52,8 +52,9 @@ CITATION_RE = re.compile(
 PLACEHOLDER_RE = re.compile(r"(ХХХ|___|\bзаполнить\b|\bне заполнено\b|\[вставить)", re.IGNORECASE)
 SOFT_PLACEHOLDER_RE = re.compile(r"(по проекту|уточнить по проекту)", re.IGNORECASE)
 SIGNATURE_RE = re.compile(
-    r"(?<![А-Яа-яЁёA-Za-z])(ГИП|главн\w*\s+инженер\w*(?:\s+проекта)?|нормоконтрол\w*|"
-    r"разработал\w*|проверил\w*|утвержда\w*|согласовал\w*)\b",
+    r"^\s*(?:[-–—•]\s*|\d{1,2}[.)]\s*)?"
+    r"(ГИП\b|главн\w*\s+инженер\w*(?:\s+проекта)?|нормоконтрол\w*|"
+    r"разработал\w*|проверил\w*|утвержда\w*|согласовал\w*)",
     re.IGNORECASE,
 )
 SIGNATURE_EMPTY_RE = re.compile(r"^[\s:.\-_–—]*$|___|заполнить", re.IGNORECASE)
@@ -286,7 +287,9 @@ class Auditor:
 
     # -- helpers ----------------------------------------------------------- #
     def add(self, f: Finding) -> None:
-        key = (f.severity, f.category, f.file, f.page, f.message)
+        # Шифр входит в ключ: в одном файле две разные нормы дают одинаковый текст
+        # замечания («нет в реестре»), и без norm второе молча терялось.
+        key = (f.severity, f.category, f.file, f.page, f.norm, f.message)
         if key in self._seen:
             return
         self._seen.add(key)

@@ -84,6 +84,32 @@ def test_signatures_skip_filled_and_sentence_use(auditor):
     assert not any(f.category == "подписи" for f in auditor.scan.findings)
 
 
+def test_signatures_skip_prose_verbs(auditor):
+    auditor.check_signatures("02-АР.docx", [
+        (1, "Цветовое решение фасадов главный архитектор района согласовал.\n"
+            "Расчётную схему каркаса утвердил главный инженер."),
+    ])
+    assert not any(f.category == "подписи" for f in auditor.scan.findings)
+
+
+def test_signatures_accept_list_markers(auditor):
+    auditor.check_signatures("01-ПЗ.docx", [
+        (1, "- Разработал: ___\n2. Проверил:\n• ГИП"),
+    ])
+    findings = [f for f in auditor.scan.findings if f.category == "подписи"]
+    assert len(findings) == 3
+
+
+def test_dedup_keeps_two_unknown_codes_in_one_file(auditor):
+    auditor.registry, auditor.replaced = {}, {}
+    auditor.check_norms("03-КР.docx", [(1, "ГОСТ 27751 и СП 8.88.88-2023.")])
+    auditor._flush_norms()
+
+    norms = [f for f in auditor.scan.findings if f.category == "нормы"]
+    assert len(norms) == 2
+    assert {f.norm for f in norms} == {"ГОСТ 27751", "СП 8.88.88-2023"}
+
+
 def test_pair_citations_from_long_paragraph():
     line = "А" * 300 + " согласно СП 5.03.01-2020, п. 99.99.99 принимаем бетон."
     citation = engine.extract_citations(line)[0]
