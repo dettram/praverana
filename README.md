@@ -56,18 +56,19 @@
 ## Быстрый старт
 
 Нужны Python 3.11+, [uv](https://docs.astral.sh/uv/) и Word для экспорта PDF на Windows.
+Переносимая сборка без Python — в [Releases](https://github.com/dettram/praverana/releases/latest).
 
 ```powershell
 git clone https://github.com/dettram/praverana.git
 cd praverana
+uv sync --frozen
 
 # интерфейс: http://127.0.0.1:8765
-uv run --with fastapi --with uvicorn --with python-docx --with pypdf --with python-multipart `
-    python app/server.py
+start-praverana.cmd
+# или: uv run --frozen python app/server.py
 
 # CLI без интерфейса
-uv run --with python-docx --with pypdf python app/engine.py `
-    --path "<папка проекта>" --out result.json
+uv run --frozen python app/engine.py --path "<папка проекта>" --out result.json
 ```
 
 Минимальный кит лендинга уже в `app/ui/assets`; полный кит для локального просмотра ставится
@@ -76,9 +77,8 @@ uv run --with python-docx --with pypdf python app/engine.py `
 ### Демо
 
 ```powershell
-uv run --with python-docx --with openpyxl python samples/make_demo.py --out samples/demo-project
-uv run --with python-docx --with pypdf python app/engine.py `
-    --path samples/demo-project --out demo.json
+uv run --frozen python samples/make_demo.py --out samples/demo-project
+uv run --frozen python app/engine.py --path samples/demo-project --out demo.json
 ```
 
 Демо содержит намеренные дефекты: отменённые шифры, несуществующий пункт, заглушки, смету XLSX.
