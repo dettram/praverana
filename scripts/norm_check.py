@@ -2,7 +2,7 @@ r"""Проверка нормативных ссылок проекта по р�
 
   uv run scripts/norm_check.py --path ".\объект" --out ".stroy-audit\P000\norms.md"
 """
-from __future__ import annotations
+from datetime import date, datetime
 
 import argparse
 import csv
@@ -88,10 +88,44 @@ def _close(code: str, registry: dict[str, dict], active_only: bool = False, cuto
     return matches[0] if matches else None
 
 
-def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict]) -> tuple[str, str]:
+def replacement_for(code: str, registry: dict[str, dict],
+                    replaced_by: dict[str, dict]) -> str:
+    """Чем заменён шифр: только однозначный новый код, иначе пусто."""
+    if code in CURATED_OUTDATED:
+        return CURATED_OUTDATED[code][0]
+    row = registry.get(code) or {}
+    text = row.get("Заменяет / чем заменён") or ""
+    for m in CODE_RE.finditer(text):
+        new = norm_code(m.group(0))
+        if new and new != code:
+            return new
+    new_row = replaced_by.get(code)
+    if new_row:
+        new = norm_code(new_row.get("Шифр", ""))
+        if new and new != code:
+            return new
+    return ""
+
+
+def _future_replacement(text: str, today: date) -> date | None:
+    dates = []
+    for raw in re.findall(r"\d{2}\.\d{2}\.\d{4}", text or ""):
+        try:
+            dates.append(datetime.strptime(raw, "%d.%m.%Y").date())
+        except ValueError:
+            continue
+    future = [d for d in dates if d > today]
+    return min(future) if future else None
+
+
+def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict],
+             today: date | None = None) -> tuple[str, str]:
     """→ (severity, message): error | warn | ok."""
+    today = today or date.today()
     if code.upper().startswith("СНИП"):
         return "error", "СНиП в РБ не применяются с 21.01.2025 (пост. МАиС № 7); ссылаться на СН/СП"
+    if code.upper().startswith("ГОСТ Р"):
+        return "error", "ГОСТ Р — российский стандарт; в РБ применяются ГОСТ, СТБ и СН"
     if code in CURATED_OUTDATED:
         new, why = CURATED_OUTDATED[code]
         return "error", f"{why}; замена — {new}"
@@ -102,6 +136,9 @@ def classify(code: str, registry: dict[str, dict], replaced_by: dict[str, dict])
     row = registry.get(code)
     if row:
         status = status_of(row).lower()
+        future = _future_replacement(row.get("Заменяет / чем заменён") or "", today)
+        if future and ("замен" in status or "не действ" in status):
+            return "ok", f"действует до {future:%d.%m.%Y}; замена — {replacement_for(code, registry, replaced_by)}"
         if status.startswith("действ"):
             return "ok", status_of(row) or "действует"
         if "не проверен" in status:

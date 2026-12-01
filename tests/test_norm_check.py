@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 import harvest_registry
-from norm_check import classify, registry_date
+from norm_check import classify, registry_date, replacement_for
 
 REGISTRY = {
     "СП 5.03.01-2020": {"Статус": "действует", "Заменяет / чем заменён": ""},
@@ -19,6 +19,28 @@ def test_snip_is_error():
     severity, message = classify("СНиП 2.01.07-85", {}, {})
     assert severity == "error"
     assert "СНиП" in message
+
+
+def test_gost_r_is_foreign_error():
+    severity, message = classify("ГОСТ Р 21.1101-2013", {}, {})
+    assert severity == "error"
+    assert "ГОСТ Р" in message
+
+
+def test_replacement_for_curated_and_registry():
+    assert replacement_for("СНБ 2.04.02-2000", {}, {}) == "СП 2.04.04-2026"
+    registry = {"СП 5.03.01-2021": {"Заменяет / чем заменён": "СП 5.03.01-2022"}}
+    assert replacement_for("СП 5.03.01-2021", registry, {}) == "СП 5.03.01-2022"
+    assert replacement_for("СП 9.99.99-2020", {}, {}) == ""
+
+
+def test_future_replacement_is_not_error():
+    registry = {"ГОСТ 8240-97": {
+        "Статус": "не действует; заменён",
+        "Заменяет / чем заменён": "ГОСТ 8240-2026 (в не введён до 01.05.2027)",
+    }}
+    assert classify("ГОСТ 8240-97", registry, {}, today=date(2026, 12, 1))[0] == "ok"
+    assert classify("ГОСТ 8240-97", registry, {}, today=date(2027, 6, 1))[0] == "error"
 
 
 def test_curated_outdated_has_replacement():
@@ -112,3 +134,12 @@ def test_registry_date_from_header(tmp_path):
 
 def test_harvest_writes_today_status_column():
     assert harvest_registry.status_column(date(2030, 1, 2)) == "Статус на 02.01.2030"
+
+
+def test_harvest_does_not_put_status_in_replacement(tmp_path):
+    table = tmp_path / "stn.txt"
+    table.write_text("| 1 | ГОСТ 27751-2014 | действует | 2014 |\n", encoding="utf-8")
+    rows, _ = harvest_registry.stn_rows(table)
+    row = rows["ГОСТ 27751-2014"]
+    assert harvest_registry.status_of(row) == "действует"
+    assert row["Заменяет / чем заменён"] == ""

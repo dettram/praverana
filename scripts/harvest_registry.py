@@ -103,6 +103,9 @@ def stn_rows(path: Path) -> tuple[dict[str, dict], dict[str, set[int]]]:
         name = re.sub(r"^" + re.escape(code) + r"\s*", "", name, flags=re.I).strip(" «»\"—-")
         src = cells[2] if len(cells) > 2 else ""
         post = cells[3] if len(cells) > 3 else ""
+        status = "действует"
+        if re.search(r"^(не\s+)?(действ|отмен|замен|не\s+введ)", src.strip(), re.I):
+            status, src = src.strip(), ""
         if code in found:
             continue
         found[code] = {
@@ -111,7 +114,7 @@ def stn_rows(path: Path) -> tuple[dict[str, dict], dict[str, set[int]]]:
             "Вид": vid_of(code),
             "Введён (утверждён)": post if post and post != "—" else "",
             "Последнее изменение": "",
-            STATUS_COL: "действует",
+            STATUS_COL: status,
             "Заменяет / чем заменён": "" if src in ("", "—") else src,
             "Источник": "stn.by/standartisation/splist",
         }
